@@ -99,15 +99,19 @@ To rebuild the English PDF: `cd docs/latex && pdflatex main.tex && pdflatex main
 
 | Name | GitHub |
 |---|---|
-| Miguel Méndez Santillanda | [@username](https://github.com/username) |
-| Mohamad Abou Khalil | [@username](https://github.com/username) |
-| Antonio Manuel Caliz García | [@username](https://github.com/username) |
-| Eliseo Rodríguez Docampo | [@username](https://github.com/username) |
-| Luis Jiménez Mora | [@username](https://github.com/username) |
+| Miguel Méndez Santillanda | — |
+| Mohamad Abou Khalil | — |
+| Antonio Manuel Caliz García | — |
+| Eliseo Rodríguez Docampo | [@eliseord](https://github.com/eliseord) |
+| Luis Jiménez Mora | — |
 
 Supervisor: Prof. Oresti Baños Legrán.
 
 ## 🙏 Acknowledgements
 
-- The base 3D model of the ring was downloaded from the internet and adapted for four symmetrical acceleration stages. <!-- Add the link and author of the original model here, e.g. Thingiverse / Printables URL -->
+- 3D model of the ring based on [Particle Accelerator](https://www.thingiverse.com/thing:5943360) by lilfish06 on Thingiverse, adapted for four symmetrical acceleration stages.
 - University of Granada — *Industrial Computing and Communications* course.
+
+Supervisor: Prof. Oresti Baños Legrán.
+
+
