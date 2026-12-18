@@ -1,0 +1,727 @@
+[
+    {
+        "id": "e4ed7ba88fb3cbfc",
+        "type": "tab",
+        "label": "Flujo 1",
+        "disabled": false,
+        "info": "",
+        "env": []
+    },
+    {
+        "id": "b28801cb42f5dc65",
+        "type": "serial in",
+        "z": "e4ed7ba88fb3cbfc",
+        "name": "Entrada_Arduino",
+        "serial": "70be88a3c393120d",
+        "x": 80,
+        "y": 80,
+        "wires": [
+            [
+                "80bc2610f0f8f34a"
+            ]
+        ]
+    },
+    {
+        "id": "8ed6f3801fe5f07b",
+        "type": "ui_led",
+        "z": "e4ed7ba88fb3cbfc",
+        "order": 1,
+        "group": "a091f4af1d0991b0",
+        "width": "3",
+        "height": "1",
+        "label": "Sistema_Armado",
+        "labelPlacement": "left",
+        "labelAlignment": "left",
+        "colorForValue": [
+            {
+                "color": "#ff0000",
+                "value": "true",
+                "valueType": "bool"
+            },
+            {
+                "color": "#737373",
+                "value": "false",
+                "valueType": "bool"
+            }
+        ],
+        "allowColorForValueInMessage": false,
+        "shape": "circle",
+        "showGlow": true,
+        "name": "Led_Armado",
+        "x": 1490,
+        "y": 360,
+        "wires": []
+    },
+    {
+        "id": "08ce5bc10076fbee",
+        "type": "ui_button",
+        "z": "e4ed7ba88fb3cbfc",
+        "name": "btn_armar_desarmar",
+        "group": "ff0c62cbc34c0f44",
+        "order": 2,
+        "width": "6",
+        "height": "1",
+        "passthru": false,
+        "label": "Armar/Desarmar",
+        "tooltip": "",
+        "color": "red",
+        "bgcolor": "",
+        "className": "",
+        "icon": "fa-power-off",
+        "payload": "ARMAR",
+        "payloadType": "str",
+        "topic": "topic",
+        "topicType": "msg",
+        "x": 280,
+        "y": 460,
+        "wires": [
+            [
+                "667aa194560a3d1b"
+            ]
+        ]
+    },
+    {
+        "id": "bcdcee0bb1543caa",
+        "type": "ui_slider",
+        "z": "e4ed7ba88fb3cbfc",
+        "name": "Slider_Nivel",
+        "label": "Velocidad (1-20)",
+        "tooltip": "",
+        "group": "ff0c62cbc34c0f44",
+        "order": 4,
+        "width": "6",
+        "height": "2",
+        "passthru": true,
+        "outs": "all",
+        "topic": "topic",
+        "topicType": "msg",
+        "min": "1",
+        "max": "20",
+        "step": "1",
+        "className": "",
+        "x": 70,
+        "y": 400,
+        "wires": [
+            [
+                "f67e980fd64ef138"
+            ]
+        ]
+    },
+    {
+        "id": "16fef147a1ae2457",
+        "type": "json",
+        "z": "e4ed7ba88fb3cbfc",
+        "name": "Parser JSON",
+        "property": "payload",
+        "action": "",
+        "pretty": false,
+        "x": 530,
+        "y": 80,
+        "wires": [
+            [
+                "299efbaa041f03aa"
+            ]
+        ]
+    },
+    {
+        "id": "299efbaa041f03aa",
+        "type": "switch",
+        "z": "e4ed7ba88fb3cbfc",
+        "name": "Swicth Eventos/Estado",
+        "property": "payload.evento",
+        "propertyType": "msg",
+        "rules": [
+            {
+                "t": "neq",
+                "v": "null",
+                "vt": "str"
+            },
+            {
+                "t": "else"
+            }
+        ],
+        "checkall": "true",
+        "repair": false,
+        "outputs": 2,
+        "x": 780,
+        "y": 80,
+        "wires": [
+            [
+                "18bc155605882902",
+                "75c982695be9f628"
+            ],
+            [
+                "6a57b1cbd1ddd8f0",
+                "43e9ede68aad8bd1"
+            ]
+        ]
+    },
+    {
+        "id": "6a57b1cbd1ddd8f0",
+        "type": "function",
+        "z": "e4ed7ba88fb3cbfc",
+        "name": "Actualizar_Dashboard",
+        "func": "// Extraer datos del JSON\nvar sensores = msg.payload.sensores;   // array\nvar armado = msg.payload.armado;\nvar modo = msg.payload.modo;\nvar nivel = msg.payload.nivel;      // 1..20\n\nif (!sensores || sensores.length < 4) return null;\n\n// LEDs de sensores\nvar msgSensor1 = { payload: sensores[0] };\nvar msgSensor2 = { payload: sensores[1] };\nvar msgSensor3 = { payload: sensores[2] };\nvar msgSensor4 = { payload: sensores[3] };\n\n// LED de armado\nvar msgArmado = { payload: armado };\n\n// Gauge de nivel\nvar msgNivel = { payload: nivel };\n\n// Animación circular\nvar msgAnimacion = {\n    payload: {\n        sensores: sensores,\n        nivel: nivel,\n        armado: armado\n    }\n};\n\n// Texto de telemetría\nvar estados = \"\";\nfor (var i = 0; i < 4; i++) {\n    estados += \"S\" + (i + 1) + \":\" + (sensores[i] ? \"🔴\" : \"⚫\") + \" \";\n}\n\nvar msgTexto = {\n    payload: \"🔹 SISTEMA: \" + (armado ? \"ARMADO ✅\" : \"DESARMADO ❌\") +\n        \"\\n🔹 MODO: \" + (modo === \"manual\" ? \"MANUAL 🎮\" : \"AUTOMÁTICO 🤖\") +\n        \"\\n🔹 NIVEL: \" + nivel + \"/20\" +\n        \"\\n🔹 SENSORES: \" + estados\n};\n\n// Salidas (8 en total)\nreturn [msgSensor1, msgSensor2, msgSensor3, msgSensor4, msgArmado, msgNivel, msgAnimacion, msgTexto];",
+        "outputs": 8,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1220,
+        "y": 240,
+        "wires": [
+            [
+                "35306fc7af13bb45"
+            ],
+            [
+                "1851b76d1d582865"
+            ],
+            [
+                "e8c6f5cd1eccdc83"
+            ],
+            [
+                "520a5a11eeaf5a10"
+            ],
+            [
+                "8ed6f3801fe5f07b"
+            ],
+            [],
+            [],
+            []
+        ]
+    },
+    {
+        "id": "f67e980fd64ef138",
+        "type": "function",
+        "z": "e4ed7ba88fb3cbfc",
+        "name": "Formatear_Tiempo",
+        "func": "// Convierte el valor del slider en \"NIVEL:valor\"\nvar nivel = msg.payload;\n// Asegurar que está dentro de 1..20\nif (nivel < 1) nivel = 1;\nif (nivel > 20) nivel = 20;\nmsg.payload = \"NIVEL:\" + nivel;\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 290,
+        "y": 400,
+        "wires": [
+            [
+                "667aa194560a3d1b"
+            ]
+        ]
+    },
+    {
+        "id": "18bc155605882902",
+        "type": "debug",
+        "z": "e4ed7ba88fb3cbfc",
+        "name": "debug 1",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "false",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 1200,
+        "y": 60,
+        "wires": []
+    },
+    {
+        "id": "667aa194560a3d1b",
+        "type": "function",
+        "z": "e4ed7ba88fb3cbfc",
+        "name": "Añadir_Salto_Línea",
+        "func": "// Añadir salto de línea al final de cada comando\n// Esto es necesario para que Arduino detecte el fin del mensaje\nmsg.payload = msg.payload + \"\\n\";\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 550,
+        "y": 460,
+        "wires": [
+            [
+                "6e6e5464895e829b"
+            ]
+        ]
+    },
+    {
+        "id": "6e6e5464895e829b",
+        "type": "serial out",
+        "z": "e4ed7ba88fb3cbfc",
+        "name": "Arduino_Serial_Out",
+        "serial": "70be88a3c393120d",
+        "x": 790,
+        "y": 460,
+        "wires": []
+    },
+    {
+        "id": "b82418e410c0bbfc",
+        "type": "ui_chart",
+        "z": "e4ed7ba88fb3cbfc",
+        "name": "Chart_Historial",
+        "group": "da2a25f7f1cd1555",
+        "order": 1,
+        "width": "12",
+        "height": "4",
+        "label": "Historial_Nivel",
+        "chartType": "line",
+        "legend": "true",
+        "xformat": "HH:mm:ss",
+        "interpolate": "step",
+        "nodata": "",
+        "dot": false,
+        "ymin": "0",
+        "ymax": "30",
+        "removeOlder": 1,
+        "removeOlderPoints": "",
+        "removeOlderUnit": "3600",
+        "cutout": 0,
+        "useOneColor": false,
+        "useUTC": false,
+        "colors": [
+            "#1f77b4",
+            "#aec7e8",
+            "#ff7f0e",
+            "#2ca02c",
+            "#98df8a",
+            "#d62728",
+            "#ff9896",
+            "#9467bd",
+            "#c5b0d5"
+        ],
+        "outputs": 1,
+        "useDifferentColor": false,
+        "className": "",
+        "x": 1480,
+        "y": 100,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "75c982695be9f628",
+        "type": "function",
+        "z": "e4ed7ba88fb3cbfc",
+        "name": "Filtrar_Disparos_Gráfica",
+        "func": "var role = flow.get(\"role\") || \"operario\";\nif (role === \"admin\" && msg.payload.evento === \"disparo\") {\n    return { payload: msg.payload.nivel, topic: \"Nivel de disparo\" };\n}\nreturn null;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1230,
+        "y": 120,
+        "wires": [
+            [
+                "b82418e410c0bbfc"
+            ]
+        ]
+    },
+    {
+        "id": "f40bd5829ce48d2f",
+        "type": "ui_button",
+        "z": "e4ed7ba88fb3cbfc",
+        "name": "btn_emergencia",
+        "group": "ff0c62cbc34c0f44",
+        "order": 8,
+        "width": "6",
+        "height": "6",
+        "passthru": false,
+        "label": "PARADA DE EMERGENCIA",
+        "tooltip": "",
+        "color": "white",
+        "bgcolor": "red",
+        "className": "",
+        "icon": "",
+        "payload": "EMERGENCIA",
+        "payloadType": "str",
+        "topic": "topic",
+        "topicType": "msg",
+        "x": 280,
+        "y": 520,
+        "wires": [
+            [
+                "667aa194560a3d1b"
+            ]
+        ]
+    },
+    {
+        "id": "35306fc7af13bb45",
+        "type": "ui_led",
+        "z": "e4ed7ba88fb3cbfc",
+        "order": 3,
+        "group": "a091f4af1d0991b0",
+        "width": "2",
+        "height": "1",
+        "label": "S1",
+        "labelPlacement": "left",
+        "labelAlignment": "left",
+        "colorForValue": [
+            {
+                "color": "#6c6a6a",
+                "value": "false",
+                "valueType": "bool"
+            },
+            {
+                "color": "#fff700",
+                "value": "true",
+                "valueType": "bool"
+            }
+        ],
+        "allowColorForValueInMessage": false,
+        "shape": "circle",
+        "showGlow": true,
+        "name": "led_sensor1",
+        "x": 1690,
+        "y": 160,
+        "wires": []
+    },
+    {
+        "id": "1851b76d1d582865",
+        "type": "ui_led",
+        "z": "e4ed7ba88fb3cbfc",
+        "order": 4,
+        "group": "a091f4af1d0991b0",
+        "width": "2",
+        "height": "1",
+        "label": "S2",
+        "labelPlacement": "left",
+        "labelAlignment": "left",
+        "colorForValue": [
+            {
+                "color": "#766f6f",
+                "value": "false",
+                "valueType": "bool"
+            },
+            {
+                "color": "#008000",
+                "value": "true",
+                "valueType": "bool"
+            }
+        ],
+        "allowColorForValueInMessage": false,
+        "shape": "circle",
+        "showGlow": true,
+        "name": "led_sensor2",
+        "x": 1690,
+        "y": 220,
+        "wires": []
+    },
+    {
+        "id": "e8c6f5cd1eccdc83",
+        "type": "ui_led",
+        "z": "e4ed7ba88fb3cbfc",
+        "order": 5,
+        "group": "a091f4af1d0991b0",
+        "width": "2",
+        "height": "1",
+        "label": "S3",
+        "labelPlacement": "left",
+        "labelAlignment": "left",
+        "colorForValue": [
+            {
+                "color": "#7d8082",
+                "value": "false",
+                "valueType": "bool"
+            },
+            {
+                "color": "#287ff0",
+                "value": "true",
+                "valueType": "bool"
+            }
+        ],
+        "allowColorForValueInMessage": false,
+        "shape": "circle",
+        "showGlow": true,
+        "name": "led_sensor3",
+        "x": 1690,
+        "y": 280,
+        "wires": []
+    },
+    {
+        "id": "520a5a11eeaf5a10",
+        "type": "ui_led",
+        "z": "e4ed7ba88fb3cbfc",
+        "order": 6,
+        "group": "a091f4af1d0991b0",
+        "width": "2",
+        "height": "1",
+        "label": "S4",
+        "labelPlacement": "left",
+        "labelAlignment": "left",
+        "colorForValue": [
+            {
+                "color": "#9d9595",
+                "value": "false",
+                "valueType": "bool"
+            },
+            {
+                "color": "#ff0505",
+                "value": "true",
+                "valueType": "bool"
+            }
+        ],
+        "allowColorForValueInMessage": false,
+        "shape": "circle",
+        "showGlow": true,
+        "name": "led_sensor4",
+        "x": 1690,
+        "y": 340,
+        "wires": []
+    },
+    {
+        "id": "80bc2610f0f8f34a",
+        "type": "function",
+        "z": "e4ed7ba88fb3cbfc",
+        "name": "function_antes",
+        "func": "if (msg.payload && typeof msg.payload === 'string' && msg.payload.trim().startsWith('{')) {\n    return msg;\n}\nreturn null;  // ignora el resto",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 300,
+        "y": 80,
+        "wires": [
+            [
+                "16fef147a1ae2457"
+            ]
+        ]
+    },
+    {
+        "id": "28f81387636f095c",
+        "type": "ui_template",
+        "z": "e4ed7ba88fb3cbfc",
+        "group": "70be9da171ce0947",
+        "name": "Login",
+        "order": 1,
+        "width": "6",
+        "height": "5",
+        "format": "<div style=\"display:flex; justify-content:center; align-items:center; height:100vh; background:#0a0a1a;\">\n  <div\n    style=\"background:#16213e; padding:30px; border-radius:15px; box-shadow:0 0 20px #00d4ff66; text-align:center; color:#e0e0e0; font-family:Arial;\">\n    <h2>🔐 ACCESO SCADA</h2>\n    <input type=\"text\" ng-model=\"usuario\" placeholder=\"Usuario\"\n           style=\"margin:10px; padding:8px; width:200px;\"><br>\n    <input type=\"password\" ng-model=\"password\" placeholder=\"Contraseña\"\n           style=\"margin:10px; padding:8px; width:200px;\"><br>\n    <button ng-click=\"send({payload:{usuario:usuario, password:password}})\"\n            style=\"padding:10px 20px; background:#00d4ff; color:#000; border:none; border-radius:8px; font-weight:bold; cursor:pointer;\">\n      Ingresar\n    </button>\n    <p style=\"color:#ff4444; margin-top:10px;\">{{msg.payload && msg.payload.login === 'error' ? 'Credenciales\n      incorrectas' : ''}}</p>\n  </div>\n</div>",
+        "storeOutMessages": true,
+        "fwdInMessages": true,
+        "resendOnRefresh": true,
+        "templateScope": "local",
+        "className": "",
+        "x": 90,
+        "y": 260,
+        "wires": [
+            [
+                "883625ed4c9df15b",
+                "b082aa0b682634fe"
+            ]
+        ]
+    },
+    {
+        "id": "883625ed4c9df15b",
+        "type": "function",
+        "z": "e4ed7ba88fb3cbfc",
+        "name": "Verificar login",
+        "func": "var usuarios = {\n    \"admin\": { pass: \"admin123\", role: \"admin\" },\n    \"operario\": { pass: \"operario123\", role: \"operario\" }\n};\n\nvar user = msg.payload.usuario;\nvar pass = msg.payload.password;\n\nif (usuarios[user] && usuarios[user].pass === pass) {\n    flow.set(\"role\", usuarios[user].role);\n    flow.set(\"logged\", true);\n\n    // Enviar tres mensajes: cambio de pestaña, respuesta al login, y rol para bloqueo\n    node.send([\n        { payload: { tab: \"Acelerador_Particulas\" } }, // ui_control (si aún lo usas)\n        { payload: { login: \"ok\" } },                  // respuesta al template login\n        { payload: { role: usuarios[user].role } }     // para el template de bloqueo\n    ]);\n} else {\n    node.send([\n        null,\n        { payload: { login: \"error\" } },\n        null\n    ]);\n}\n\nreturn;",
+        "outputs": 3,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 320,
+        "y": 260,
+        "wires": [
+            [
+                "0cb9286aa4dbcf53"
+            ],
+            [
+                "28f81387636f095c"
+            ],
+            [
+                "5563b9fbeb760ef6"
+            ]
+        ]
+    },
+    {
+        "id": "b082aa0b682634fe",
+        "type": "debug",
+        "z": "e4ed7ba88fb3cbfc",
+        "name": "debug 2",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload: { usuario: \"admin\", password: \"admin123\" }",
+        "targetType": "jsonata",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 280,
+        "y": 180,
+        "wires": []
+    },
+    {
+        "id": "0cb9286aa4dbcf53",
+        "type": "ui_ui_control",
+        "z": "e4ed7ba88fb3cbfc",
+        "name": "cambiar_pestana",
+        "events": "all",
+        "x": 550,
+        "y": 240,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "5563b9fbeb760ef6",
+        "type": "ui_template",
+        "z": "e4ed7ba88fb3cbfc",
+        "group": "da2a25f7f1cd1555",
+        "name": "bloqueo",
+        "order": 3,
+        "width": "12",
+        "height": "4",
+        "format": "<div ng-show=\"!bloquearHistorial\"\n    style=\"width:100%; height:100%; background:black; position:absolute; top:0; left:0; z-index:10; display:flex; justify-content:center; align-items:center; color:white; font-family:Arial; font-size:20px;\">\n    🔒 SIN ACCESO AL HISTÓRICO\n</div>\n\n<div ng-init=\"bloquearHistorial = true\" ng-on-message=\"manejarBloqueo(msg)\"></div>\n\n<script>\n    (function(scope) {\n  scope.manejarBloqueo = function(msg) {\n    if (msg && msg.payload && msg.payload.role) {\n      scope.bloquearHistorial = (msg.payload.role !== 'admin');\n      scope.$applyAsync();\n    }\n  };\n})(angular.element(document.querySelector('[ng-controller]')).scope());\n</script>",
+        "storeOutMessages": true,
+        "fwdInMessages": true,
+        "resendOnRefresh": true,
+        "templateScope": "local",
+        "className": "",
+        "x": 520,
+        "y": 280,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "918a347a3386049b",
+        "type": "ui_toast",
+        "z": "e4ed7ba88fb3cbfc",
+        "position": "top right",
+        "displayTime": "3",
+        "highlight": "red",
+        "sendall": true,
+        "outputs": 0,
+        "ok": "OK",
+        "cancel": "",
+        "raw": false,
+        "className": "",
+        "topic": "",
+        "name": "notificaciones",
+        "x": 1480,
+        "y": 420,
+        "wires": []
+    },
+    {
+        "id": "43e9ede68aad8bd1",
+        "type": "function",
+        "z": "e4ed7ba88fb3cbfc",
+        "name": "generar notificaciones",
+        "func": "// Notificar eventos sin repetición\n// Recibe el objeto de estado del dashboard (el que contiene \"nivel\", \"armado\", etc.)\n// o un mensaje de evento de disparo.\n\nvar nivel = msg.payload.nivel;\nvar evento = msg.payload.evento;   // puede venir de un disparo\n\n// Flags para evitar notificaciones repetidas\nvar notificado20 = flow.get(\"notificado20\") || false;\nvar notificado1 = flow.get(\"notificado1\") || false;\n\n// Si llega un nivel, comprobamos máximos/mínimos\nif (typeof nivel !== 'undefined') {\n    if (nivel === 20 && !notificado20) {\n        flow.set(\"notificado20\", true);\n        flow.set(\"notificado1\", false);\n        return {\n            payload: {\n                title: \"Velocidad Máxima\",\n                message: \"🚀 ¡Nivel 20/20! Máxima potencia\",\n                level: \"warning\"\n            }\n        };\n    }\n    if (nivel === 1 && !notificado1) {\n        flow.set(\"notificado1\", true);\n        flow.set(\"notificado20\", false);\n        return {\n            payload: {\n                title: \"Velocidad Mínima\",\n                message: \"🐢 Nivel 1/20 - Reposo\",\n                level: \"info\"\n            }\n        };\n    }\n    // Restablecer flags cuando el nivel está entre 2 y 19\n    if (nivel > 1 && nivel < 20) {\n        flow.set(\"notificado20\", false);\n        flow.set(\"notificado1\", false);\n    }\n    return null;\n}\n\n// Si llega un evento de disparo (por ejemplo, desde el nodo switch de eventos)\nif (evento === \"disparo\") {\n    return {\n        payload: {\n            title: \"DISPARO\",\n            message: \"💥 Etapa \" + (msg.payload.etapa || \"?\") +\n                \" | Nivel \" + (msg.payload.nivel || \"?\") + \"/20\",\n            level: \"warning\"\n        }\n    };\n}\n\nreturn null;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1220,
+        "y": 420,
+        "wires": [
+            [
+                "918a347a3386049b"
+            ]
+        ]
+    },
+    {
+        "id": "70be88a3c393120d",
+        "type": "serial-port",
+        "name": "Arduino mega",
+        "serialport": "COM12",
+        "serialbaud": "9600",
+        "databits": 8,
+        "parity": "none",
+        "stopbits": 1,
+        "waitfor": "",
+        "dtr": "none",
+        "rts": "none",
+        "cts": "none",
+        "dsr": "none",
+        "newline": "\\n",
+        "bin": "false",
+        "out": "char",
+        "addchar": "",
+        "responsetimeout": 10000
+    },
+    {
+        "id": "a091f4af1d0991b0",
+        "type": "ui_group",
+        "name": "Estado_Sistema",
+        "tab": "5974894062c40c1e",
+        "order": 3,
+        "disp": true,
+        "width": 6,
+        "collapse": false,
+        "className": ""
+    },
+    {
+        "id": "ff0c62cbc34c0f44",
+        "type": "ui_group",
+        "name": "Control_Principal",
+        "tab": "5974894062c40c1e",
+        "order": 2,
+        "disp": true,
+        "width": 6,
+        "collapse": false,
+        "className": ""
+    },
+    {
+        "id": "da2a25f7f1cd1555",
+        "type": "ui_group",
+        "name": "Monitor",
+        "tab": "5974894062c40c1e",
+        "order": 1,
+        "disp": true,
+        "width": "12",
+        "collapse": false,
+        "className": ""
+    },
+    {
+        "id": "70be9da171ce0947",
+        "type": "ui_group",
+        "name": "Acceso",
+        "tab": "d166aff636c2c1cc",
+        "order": 1,
+        "disp": true,
+        "width": 6,
+        "collapse": false,
+        "className": ""
+    },
+    {
+        "id": "5974894062c40c1e",
+        "type": "ui_tab",
+        "name": "Acelerador_Particulas",
+        "icon": "dashboard",
+        "order": 2,
+        "disabled": false,
+        "hidden": false
+    },
+    {
+        "id": "d166aff636c2c1cc",
+        "type": "ui_tab",
+        "name": "Login",
+        "icon": "dashboard",
+        "order": 1,
+        "disabled": false,
+        "hidden": false
+    },
+    {
+        "id": "142dde98d1a1f921",
+        "type": "global-config",
+        "env": [],
+        "modules": {
+            "node-red-node-serialport": "2.0.3",
+            "node-red-contrib-ui-led": "0.4.11",
+            "node-red-dashboard": "3.6.6"
+        }
+    }
+]

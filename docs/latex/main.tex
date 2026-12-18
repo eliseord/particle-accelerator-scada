@@ -1,0 +1,639 @@
+\documentclass[11pt,a4paper]{article}
+
+% ---------------------------------------------------------------
+%  Particle Accelerator -- Final Report (English translation)
+%  Compile with: pdflatex main.tex  (run twice for the table of contents)
+%  Images are read from ../images/
+% ---------------------------------------------------------------
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[english]{babel}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage[section]{placeins}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{siunitx}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{../images/}}
+
+\captionsetup{font=small,labelfont=bf}
+\setlist{itemsep=2pt}
+\renewcommand{\topfraction}{0.85}
+\renewcommand{\textfraction}{0.1}
+\renewcommand{\floatpagefraction}{0.75}
+
+\lstset{
+  basicstyle=\ttfamily\small,
+  backgroundcolor=\color{black!5},
+  frame=single,
+  rulecolor=\color{black!25},
+  framesep=4pt,
+  columns=fullflexible,
+  keepspaces=true
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small Particle Accelerator}
+\fancyhead[R]{\small Industrial Computing and Communications}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% Small helper for the Node-RED node screenshots
+\newcommand{\nodeimg}[2][0.38]{\par\smallskip\includegraphics[width=#1\linewidth]{#2}\par\smallskip}
+
+\hypersetup{
+  pdftitle={Particle Accelerator -- Final Report},
+  pdfauthor={M. Méndez Santillanda, M. Abou Khalil, A. M. Caliz García, E. Rodríguez Docampo, L. Jiménez Mora}
+}
+
+\begin{document}
+
+% ===================== TITLE PAGE =====================
+\begin{titlepage}
+  \centering
+  \vspace*{1cm}
+  {\Huge\bfseries Particle Accelerator\par}
+  \vspace{0.6cm}
+  {\Large Industrial Computing and Communications\par}
+  \vspace{0.3cm}
+  {\large Final Project Report\par}
+  \vspace{1.5cm}
+  \includegraphics[height=7.5cm]{32-full-assembly.jpg}\par
+  \vspace{1.5cm}
+  {\large
+    Miguel Méndez Santillanda\\
+    Mohamad Abou Khalil\\
+    Antonio Manuel Caliz García\\
+    Eliseo Rodríguez Docampo\\
+    Luis Jiménez Mora\par}
+  \vfill
+  {\large Bachelor's Degree in Industrial Electronics Engineering\\
+  University of Granada\par}
+  \vspace{0.5cm}
+  {\small English translation of the original Spanish report}
+\end{titlepage}
+
+\tableofcontents
+
+\vspace{1cm}
+\noindent\textit{Translator's note:} where the original Spanish report differed from the final firmware and Node-RED flow (firing-time units and some dashboard controls), this English version has been corrected to describe the final code.
+\newpage
+
+% ===================== 1. IDEA =====================
+\section{Idea}
+
+\subsection{General concept}
+
+The core idea of the project is the design, construction and implementation of a supervisory control and data acquisition (SCADA) system applied to a small-scale electromagnetic particle accelerator, based on the physical principle of the coilgun.
+
+The project brings together two complementary technological areas:
+\begin{itemize}
+  \item \textbf{Electromechanical hardware:} generates the acceleration of the ball by means of pulsed magnetic fields.
+  \item \textbf{Supervision and control software:} monitors every system variable in real time, allows the operating parameters to be adjusted remotely, and displays the behaviour of the device through a professional graphical interface.
+\end{itemize}
+
+\subsection{Main objective}
+
+The central goal is to develop a working SCADA platform using \textbf{Node-RED} as the visual programming tool, communicating bidirectionally with an \textbf{Arduino Mega 2560} microcontroller.
+
+The platform must make it possible to:
+\begin{itemize}
+  \item Monitor the system state in real time (ball detection at each stage and armed state).
+  \item Control the critical firing parameter: the firing level (1--20), which sets how the coils are pulsed.
+  \item Display the data on a historical data chart.
+  \item Ensure operator safety through arm/disarm mechanisms and an emergency stop.
+\end{itemize}
+
+\subsection{Physical principle}
+
+The accelerator works on the principle of electromagnetic induction. A strategically positioned coil generates a strong magnetic field when an electric current flows through it; this current is switched by a MOSFET transistor driven with pulses from the Arduino.
+
+As the ball approaches the centre of the coil, the magnetic field exerts an attractive force that accelerates it.
+
+The exact moment at which the coil is switched on and off is critical: if the pulse is cut off just as the ball reaches the geometric centre of the coil, the ball is launched at the highest possible speed; if the coil stays energised longer than necessary, the magnetic field acts as a brake and greatly reduces the efficiency of the system.
+
+\subsection{Control variable: the firing level}
+
+The strength of each shot is controlled through the average current in the coil, by varying the switching frequency. Every time a sensor detects the ball, the corresponding coil is energised during a fixed \textbf{firing window of \SI{15}{\milli\second}}, and that window is divided into a number of pulses. With many short pulses, the inductance of the coil prevents the current from reaching its maximum value, which reduces the magnetic field and therefore the acceleration of the projectile. With a single pulse, the coil stays on for the whole window and the field is at its strongest.
+
+The operator chooses a \textbf{level from 1 to 20} from the SCADA, and the Arduino converts it into the number of pulses shown in Table~\ref{tab:levels}. Level~1 corresponds to a switching frequency of about \SI{33.3}{\kilo\hertz} (slowest shot) and level~20 to a single continuous pulse, \SI{0}{\hertz} (fastest shot).
+
+\begin{table}[H]
+  \centering
+  \caption{Number of pulses within the \SI{15}{\milli\second} firing window for each level.}
+  \label{tab:levels}
+  \small
+  \setlength{\tabcolsep}{5pt}
+  \begin{tabular}{@{}l*{10}{c}@{}}
+    \toprule
+    \textbf{Level}  & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8 & 9 & 10 \\
+    \textbf{Pulses} & 500 & 450 & 400 & 350 & 300 & 250 & 200 & 150 & 100 & 75 \\
+    \midrule
+    \textbf{Level}  & 11 & 12 & 13 & 14 & 15 & 16 & 17 & 18 & 19 & 20 \\
+    \textbf{Pulses} & 50 & 35 & 25 & 15 & 10 & 7 & 5 & 3 & 2 & 1 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Rationale and interest of the project}
+
+The project was motivated by several academic and technical reasons:
+\begin{itemize}
+  \item \textbf{Technology integration:} we wanted to combine power electronics, microcontroller programming, serial communication and, above all, SCADA interface development in a single working system.
+  \item \textbf{Practical application of theory:} the device puts into practice principles of electromagnetism, pulsed coil control, data acquisition and industrial communication---concepts we had previously covered in lectures and applied in lab sessions.
+  \item \textbf{Scalability:} the hardware/software architecture can be adapted to larger systems, multiple acceleration stages, or different types of sensors and actuators. In our case it is simply a proof-of-concept demonstration.
+  \item \textbf{Operational safety:} a SCADA system keeps the operator away from the danger zone while the device is running, with every parameter controlled from a remote interface.
+  \item \textbf{Logging and analysis:} storing historical data makes it possible to study the behaviour of the system, optimise parameters and document experimental results.
+\end{itemize}
+
+\subsection{System components}
+
+The system is made up of the following functional blocks.
+
+\paragraph{Arduino Mega 2560 microcontroller.}
+Runs the low-level control logic, reads the sensors and communicates with the SCADA over a serial protocol (Figure~\ref{fig:arduino}).
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[b]{0.44\linewidth}
+    \centering\includegraphics[width=\linewidth]{04-arduino-mega-wiring.jpg}
+    \caption{Board wired to the circuit.}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.48\linewidth}
+    \centering\includegraphics[width=\linewidth]{05-arduino-mega-board.jpg}
+    \caption{Arduino Mega 2560.}
+  \end{subfigure}
+  \caption{Two real images of the Arduino model used.}
+  \label{fig:arduino}
+\end{figure}
+
+\paragraph{Digital infrared sensors.}
+Detect the presence of the ball in the firing zone by means of reflected infrared light.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.3\linewidth]{06-ir-sensor.jpg}
+  \caption{Infrared sensor.}
+\end{figure}
+
+\paragraph{IRLZ44N MOSFET transistor.}
+Acts as a solid-state switch to handle the high currents flowing through the coil.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[b]{0.28\linewidth}
+    \centering\includegraphics[width=\linewidth]{02-mosfet-irlz44n.jpg}
+    \caption{IRLZ44N.}
+  \end{subfigure}\hspace{1cm}
+  \begin{subfigure}[b]{0.4\linewidth}
+    \centering\includegraphics[width=\linewidth]{03-mosfet-breadboard.jpg}
+    \caption{Mounted on the breadboard.}
+  \end{subfigure}
+  \caption{MOSFET transistor.}
+\end{figure}
+
+\paragraph{Electromagnetic coil.}
+The actuator that converts electrical energy into a magnetic field to accelerate the ball. We used copper wire with a diameter of \SI{0.50}{\milli\metre}.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.32\linewidth]{07-copper-wire.jpg}
+  \caption{Enamelled copper wire.}
+\end{figure}
+
+The electromagnetic coils were wrapped in insulating tape for two reasons. First, the tape acts as an electrical insulation barrier that prevents short circuits between turns if the wire's enamel insulation is damaged during winding or by the vibrations produced by the firing pulses. Second, it holds the winding together and keeps it compact. The result can be seen in Figure~\ref{fig:coiltaped}.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.3\linewidth]{08-coil-taped.jpg}
+  \caption{Coil wrapped in insulating tape.}
+  \label{fig:coiltaped}
+\end{figure}
+
+\paragraph{Power supply.}
+Provides the current needed to run the system.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[b]{0.42\linewidth}
+    \centering\includegraphics[width=\linewidth]{09-power-supply.jpg}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.42\linewidth}
+    \centering\includegraphics[width=\linewidth]{10-power-supply-photo.jpg}
+  \end{subfigure}
+  \caption{Bench power supply used in the project.}
+\end{figure}
+
+\paragraph{Flyback diode.}
+Protects the MOSFET from the reverse voltage generated by the coil when it is switched off.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[b]{0.35\linewidth}
+    \centering\includegraphics[width=\linewidth]{11-flyback-diodes.jpg}
+  \end{subfigure}\hspace{1cm}
+  \begin{subfigure}[b]{0.35\linewidth}
+    \centering\includegraphics[width=\linewidth]{12-flyback-diode-symbol.png}
+  \end{subfigure}
+  \caption{Flyback diodes and their symbol.}
+\end{figure}
+
+\paragraph{Resistors.}
+\begin{itemize}
+  \item \textbf{\SI{150}{\ohm} resistor:} limits the current flowing into the MOSFET gate from the Arduino's output pin. It protects the microcontroller output, prevents current spikes and smooths the switching.
+  \item \textbf{\SI{10}{\kilo\ohm} resistor:} acts as a pull-down resistor. It keeps the gate tied to ground when the Arduino is not sending a signal, which prevents accidental activations, unwanted firing and electrical noise.
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[b]{0.38\linewidth}
+    \centering\includegraphics[width=0.6\linewidth]{13-resistor-150.jpg}
+    \caption{\SI{150}{\ohm}.}
+  \end{subfigure}\hspace{1cm}
+  \begin{subfigure}[b]{0.38\linewidth}
+    \centering\includegraphics[width=\linewidth]{14-resistor-10k.jpg}
+    \caption{\SI{10}{\kilo\ohm}.}
+  \end{subfigure}
+  \caption{Resistors used in the gate circuit.}
+\end{figure}
+
+% ===================== 2. DESIGN =====================
+\section{Design and purpose of the model}
+
+The model was designed and 3D-printed to integrate all the mechanical and electromagnetic elements of the small-scale particle accelerator (Figure~\ref{fig:model}).
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[b]{0.42\linewidth}
+    \centering\includegraphics[width=\linewidth]{15-model-3d-render.png}
+    \caption{3D render.}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.42\linewidth}
+    \centering\includegraphics[width=\linewidth]{16-model-printed.jpg}
+    \caption{Printed part.}
+  \end{subfigure}
+  \caption{3D model of the accelerator.}
+  \label{fig:model}
+\end{figure}
+
+\subsection{Outer ring}
+
+The outer circular structure forms the track along which the metal ball travels.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.35\linewidth]{17-outer-ring.png}
+  \caption{Outer ring.}
+\end{figure}
+
+\textbf{Functions:} guide the projectile, keep it on a fixed path, reduce deviations and make sure the ball passes correctly through the centre of the coils. The circular geometry allows multiple acceleration stages on a closed path.
+
+\subsection{Outer cylindrical supports}
+
+The rings or cylinders distributed around the circumference hold the electromagnetic coils.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[b]{0.42\linewidth}
+    \centering\includegraphics[width=\linewidth]{18-coil-supports-1.png}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.36\linewidth}
+    \centering\includegraphics[width=\linewidth]{19-coil-supports-2.png}
+  \end{subfigure}
+  \caption{Coil supports.}
+\end{figure}
+
+\textbf{Function:} they fix the coils in place, keep them aligned and prevent them from moving during the electromagnetic pulses. They concentrate the magnetic field around the ball's path and guarantee a uniform distance between coil and projectile.
+
+\subsection{Central sensor supports}
+
+The structures on the inside of the ring were designed to hold the infrared sensors.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[b]{0.34\linewidth}
+    \centering\includegraphics[width=\linewidth]{20-sensor-supports-1.png}
+  \end{subfigure}\hspace{1cm}
+  \begin{subfigure}[b]{0.34\linewidth}
+    \centering\includegraphics[width=\linewidth]{21-sensor-supports-2.png}
+  \end{subfigure}
+  \caption{Sensor supports.}
+\end{figure}
+
+\textbf{Functions:} detect the presence of the ball, synchronise firing and determine the position of the projectile. The sensors ensure that the system only energises the coils when the ball is in the right position.
+
+\subsection{Symmetrical layout}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.3\linewidth]{22-symmetric-layout.png}
+  \caption{Symmetrical distribution of coils and sensors.}
+\end{figure}
+
+Coils and sensors were distributed evenly around the structure in order to balance the acceleration stages, maintain dynamic stability and make future extensions of the system easier.
+
+\subsection{3D-printed manufacturing}
+
+3D printing allowed us to make custom parts, reduce costs, modify the design quickly and adapt the support to the needs of the project.
+
+The model was printed in PLA filament because of its low cost, ease of printing and good mechanical stiffness. This material provides electrical insulation and withstands the operation of the system well, since the coils work with short pulses that prevent excessive heating.
+
+% ===================== 3. ASSEMBLY =====================
+\section{System assembly}
+
+\subsection{Preparing the model}
+
+First, the circular structure that would physically support the electromagnetic coils and the path of the metal ball was 3D-printed. The model was taken from the internet and adapted so that the four acceleration stages could be placed symmetrically.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[b]{0.48\linewidth}
+    \centering\includegraphics[width=\linewidth]{23-coil-prototype-1.jpg}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.48\linewidth}
+    \centering\includegraphics[width=\linewidth]{24-coil-prototype-2.jpg}
+  \end{subfigure}
+  \caption{Coil wound on a 3D-printed support.}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.35\linewidth]{25-printed-ring.jpg}
+  \caption{Printed ring.}
+\end{figure}
+
+\subsection{Making the coils}
+
+The \SI{0.50}{\milli\metre} enamelled copper wire was cut into four equal sections (\SI{25}{\metre} each) to make the electromagnetic coils. Each coil was then wound by hand around the supports of the model (400--500 turns per coil).
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[b]{0.3\linewidth}
+    \centering\includegraphics[width=\linewidth]{26-copper-wire-cut.jpg}
+    \caption{Wire cut into sections.}
+  \end{subfigure}\hspace{1cm}
+  \begin{subfigure}[b]{0.34\linewidth}
+    \centering\includegraphics[width=\linewidth]{27-winding-coils.jpg}
+    \caption{Winding by hand.}
+  \end{subfigure}
+  \caption{Making the coils.}
+\end{figure}
+
+We tried to keep the same number of turns, a compact distribution and a uniform geometry, so that all stages of the accelerator generate similar magnetic fields.
+
+\subsection{Insulation and fixing}
+
+Once wound, the coils were wrapped in insulating tape / duct tape to prevent mechanical movement, improve compactness and avoid short circuits between turns. The coils were then permanently fixed to the 3D-printed structure.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.35\linewidth]{28-coils-taped-on-ring.jpg}
+  \caption{Taped coils fixed to the ring.}
+\end{figure}
+
+\subsection{Electrical wiring}
+
+The leads of each coil were connected to the power circuit with conductor wires. Switching was done with IRLZ44N MOSFET transistors, which control the current flowing to the coils according to the commands sent by the Arduino Mega 2560.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[b]{0.4\linewidth}
+    \centering\includegraphics[width=\linewidth]{29-mosfet-schematic.png}
+    \caption{Schematic.}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.42\linewidth}
+    \centering\includegraphics[width=\linewidth]{30-power-circuit.jpg}
+    \caption{Breadboard implementation.}
+  \end{subfigure}
+  \caption{Power stage.}
+\end{figure}
+
+\subsection{Installing the sensors}
+
+Digital infrared sensors were placed in the detection zone of the metal ball. These sensors detect the presence of the projectile and send the corresponding signal to the Arduino to coordinate the electromagnetic firing.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.25\linewidth]{31-ir-sensor-mounted.jpg}
+  \caption{Infrared sensor mounted on the ring.}
+\end{figure}
+
+\subsection{Integrating the control system}
+
+The Arduino Mega 2560 was connected to the computer over USB serial communication. It was then integrated with Node-RED to provide supervision, data acquisition, remote control and real-time visualisation through the SCADA system.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[b]{0.42\linewidth}
+    \centering\includegraphics[width=\linewidth]{32-full-assembly.jpg}
+    \caption{Complete assembly.}
+  \end{subfigure}\hfill
+  \begin{subfigure}[b]{0.52\linewidth}
+    \centering\includegraphics[width=\linewidth]{33-dashboard-first-test.png}
+    \caption{First dashboard test.}
+  \end{subfigure}
+  \caption{System integration.}
+\end{figure}
+
+\subsection{Functional tests}
+
+Finally, firing tests were carried out while varying the firing level, that is, the way the coils are pulsed during each shot.
+
+During these tests we verified correct ball detection, coil activation, communication between Arduino and Node-RED, and the response of the SCADA system.
+
+% ===================== 4. SCADA =====================
+\section{SCADA}
+
+We chose \textbf{Node-RED} to build the SCADA because it is simple and modern. It is made up of many small modular programs. Node-RED acts as the link between the Arduino and the SCADA, while its \textbf{Dashboard} module provides the final interface that the SCADA operator sees and uses (similar to a window in InTouch).
+
+\subsection{Installation}
+
+First, Node.js was installed (Figure~\ref{fig:nodejs}).
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.6\linewidth]{34-nodejs-download.png}
+  \caption{Node.js download page.}
+  \label{fig:nodejs}
+\end{figure}
+
+Once installed, the required packages were installed from the computer's terminal (\texttt{cmd}):
+
+\begin{lstlisting}
+npm install -g --unsafe-perm node-red
+\end{lstlisting}
+This command downloads the application. The \texttt{-{}-unsafe-perm} flag was needed to make sure the native serial-port modules compiled correctly.
+
+\begin{lstlisting}
+npm install -g node-red-node-serialport
+\end{lstlisting}
+This installs the serial-port module (communication with the Arduino).
+
+\begin{lstlisting}
+npm install -g node-red-dashboard
+\end{lstlisting}
+This installs the dashboard module (buttons, visual indicators). The LED indicators used in our dashboard also require the \texttt{node-red-contrib-ui-led} module.
+
+Once everything is installed, Node-RED is started by running \texttt{node-red} in the terminal. This creates a local server on the computer through which the Arduino and Node-RED communicate.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.65\linewidth]{35-node-red-terminal.png}
+  \caption{Node-RED starting in the terminal.}
+\end{figure}
+
+\subsection{The Node-RED editor}
+
+Node-RED prints a URL (by default \url{http://127.0.0.1:1880/}) where the information flow is shown---it is a web-based SCADA. Pasting the link into the browser opens the editor shown in Figure~\ref{fig:editor}.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.75\linewidth]{36-node-red-editor.png}
+  \caption{Node-RED editor.}
+  \label{fig:editor}
+\end{figure}
+
+This window is the \emph{flow}, where the SCADA is programmed; in other words, it is where everything is designed. Programming is done with blocks (called \emph{nodes}) that are dragged in from the left-hand panel.
+
+The nodes are grouped into several categories:
+\begin{itemize}
+  \item \textbf{Input nodes:} receive data from outside.
+  \item \textbf{Output nodes:} send data to the outside.
+  \item \textbf{Function nodes:} process and transform messages (filter, modify, calculate, make decisions).
+  \item \textbf{Dashboard nodes:} build the visual interface (buttons, charts, gauges, LEDs, sliders).
+  \item \textbf{Network nodes:} allow network communication; we did not use them because the connection is over USB, not Wi-Fi.
+  \item \textbf{Storage nodes:} read or save a log of the data.
+  \item \textbf{Parser nodes:} convert between formats (JSON, XML, CSV, HTML, \ldots).
+\end{itemize}
+
+\subsection{Building the flow}
+
+We added serial inputs and outputs and configured them for our Arduino (9600 baud).
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.7\linewidth]{37-flow-serial-nodes.png}
+  \caption{Flow with the serial nodes.}
+\end{figure}
+
+Next we built the dashboard. It has two tabs: a \textbf{Login} tab and the main \textbf{Acelerador\_Particulas} tab, which is divided into three groups:
+\begin{itemize}
+  \item \texttt{Monitor}
+  \item \texttt{Control\_Principal} (main control)
+  \item \texttt{Estado\_Sistema} (system status)
+\end{itemize}
+They can be edited in the \emph{Layout} section at the top right.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.55\linewidth]{38-dashboard-layout.png}
+  \caption{Dashboard layout editor.}
+\end{figure}
+
+\subsection{Nodes used}
+
+The flow has four parts.
+
+\subsubsection*{Data from the Arduino to the dashboard}
+
+\begin{description}[style=nextline,leftmargin=0pt]
+  \item[Serial In (\texttt{Entrada\_Arduino})] Receives the lines sent by the Arduino over USB serial at 9600 baud.
+    \nodeimg{39-node-serial-in.png}
+  \item[JSON filter (\texttt{function\_antes})] Only lets through lines that start with \verb|{|, that is, JSON messages, and ignores any other text printed by the Arduino.
+  \item[JSON parser] Converts those text messages into JavaScript objects that Node-RED can process.
+    \nodeimg{41-node-json.png}
+  \item[Events/Status switch] Separates messages that report an event (such as a shot being fired) from regular status messages.
+    \nodeimg{42-node-switch.png}
+  \item[Update Dashboard (function)] Takes the status data (state of the four sensors and whether the system is armed) and sends it to the corresponding LED indicators.
+  \item[Debug] Shows the firing events in the Node-RED sidebar.
+    \nodeimg[0.3]{44-node-debug.png}
+\end{description}
+
+\subsubsection*{Commands from the dashboard to the Arduino}
+
+\begin{description}[style=nextline,leftmargin=0pt]
+  \item[Level slider (\texttt{Slider\_Nivel})] Selects the firing level from 1 to 20.
+    \nodeimg[0.3]{45-node-slider-level.png}
+  \item[Format level (\texttt{Formatear\_Tiempo}, function)] Keeps the slider value between 1 and 20 and turns it into the command \texttt{NIVEL:<level>}.
+    \nodeimg{46-node-format-time.png}
+  \item[ARM/DISARM button] Sends the \texttt{ARMAR} command (safety interlock).
+    \nodeimg{47-node-arm-button.png}
+  \item[EMERGENCY STOP button] Sends the \texttt{EMERGENCIA} command.
+    \nodeimg{48-node-emergency.png}
+  \item[Add newline] Appends \verb|\n| to the end of each command so the Arduino knows where the message ends.
+    \nodeimg{43-node-add-newline.png}
+  \item[Serial Out (\texttt{Arduino\_Serial\_Out})] Sends the commands to the Arduino.
+    \nodeimg{40-node-serial-out.png}
+\end{description}
+
+\subsubsection*{Indicators, history and notifications}
+
+\begin{description}[style=nextline,leftmargin=0pt]
+  \item[Sensor LEDs (S1--S4)] One virtual LED per acceleration stage, which lights up when that stage's IR sensor detects the ball.
+  \item[System Armed LED] Lights up red when the system is ready to fire.
+    \nodeimg[0.45]{49-node-leds.png}
+  \item[Chart filter (\texttt{Filtrar\_Disparos\_Gráfica}, function)] Passes each firing event to the history chart, only when the logged-in user is an administrator.
+  \item[Firing History (chart)] Step line chart of the level of each shot over the last hour.
+    \nodeimg{50-node-chart.png}
+  \item[Generate notifications (function)] Raises a warning when the level reaches its maximum (20), an information message when it reaches its minimum (1), and a notification for every shot with its stage and level. Flags prevent the same notification from being repeated.
+    \nodeimg[0.45]{51-node-notifications-fn.png}
+  \item[Notifications] Shows these messages as pop-up notifications in the top right corner of the dashboard.
+    \nodeimg{52-node-notifications.png}
+\end{description}
+
+\subsubsection*{Access control}
+
+\begin{description}[style=nextline,leftmargin=0pt]
+  \item[Login] Creates the login screen shown below.
+    \par\smallskip
+    \includegraphics[width=0.3\linewidth]{53-node-login.png}\hspace{1cm}%
+    \includegraphics[width=0.3\linewidth]{54-login-screen.png}\par\smallskip
+  \item[Verify login] Checks the credentials against two users with different roles: \emph{admin} and \emph{operario} (operator). If they are incorrect, an ``incorrect credentials'' error is shown and access is denied.
+    \nodeimg{55-node-verify-login.png}
+  \item[Change tab and lock] After a successful login, switches to the main tab; for the operator role, the firing history is locked behind a ``no access to history'' message.
+    \nodeimg{56-node-tab-lock.png}
+\end{description}
+
+\subsection{Final result}
+
+Once everything is connected, the complete flow looks as shown in Figure~\ref{fig:flow}, and the resulting dashboard as shown in Figure~\ref{fig:dashboard}.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{57-full-flow.png}
+  \caption{Complete Node-RED flow.}
+  \label{fig:flow}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{58-final-dashboard.png}
+  \caption{Final SCADA dashboard.}
+  \label{fig:dashboard}
+\end{figure}
+
+% ===================== 5. CONCLUSION =====================
+\section{Conclusion}
+
+This project allowed us to bring together, in a practical way, several fundamental concepts of electronic engineering, automation and industrial control in a single working system. By designing a small-scale electromagnetic particle accelerator, we applied our knowledge of pulsed coil control, digital sensors, data acquisition and SCADA industrial supervision.
+
+Using an Arduino Mega 2560 together with Node-RED, we implemented a control architecture capable of supervising the system in real time, changing operating parameters remotely and displaying the complete state of the process through an industrial graphical interface. In this way, we reproduced the basic operation of a modern industrial automation environment based on communications, telemetry and remote control.
+
+The project also helped us understand the importance of key aspects of real industrial systems, such as event synchronisation, operational safety, protection of power circuits, alarm management and the interaction between hardware and software.
+
+Finally, this work shows how accessible, low-cost technologies can be used to develop complex industrial control systems, providing a scalable platform that can be extended with future improvements, further automation and advanced supervision applications.
+
+\end{document}
